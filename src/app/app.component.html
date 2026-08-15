@@ -1,0 +1,311 @@
+<div class="app-container">
+  <!-- Top Navigation & Header -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">Weather Scope</h1>
+        <p class="brand-subtitle">Real-Time Atmosphere & Wind Intelligence</p>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <!-- Live Status Indicator -->
+      <div class="status-badge" [class.status-error]="error()" [class.status-loading]="isLoading()" [class.status-sse]="sseConnected()">
+        <span class="status-dot"></span>
+        <span class="status-text">
+          @if (sseConnected()) {
+            SSE Live: {{ currentCity() }}
+          } @else if (isLoading()) {
+            Updating...
+          } @else if (error()) {
+            Offline
+          } @else {
+            Live Service
+          }
+        </span>
+      </div>
+
+      <!-- Auto-Refresh Toggle -->
+      <button 
+        class="action-btn auto-refresh-btn" 
+        [class.active]="autoRefresh()" 
+        (click)="toggleAutoRefresh()"
+        title="Toggle 10s auto-refresh"
+      >
+        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+        <span>Auto ({{ countdown() }}s)</span>
+      </button>
+
+      <!-- Manual Refresh Button -->
+      <button 
+        class="action-btn refresh-btn" 
+        (click)="fetchCurrentWeather()" 
+        [disabled]="isLoading()"
+        title="Refresh now"
+      >
+        <svg 
+          class="btn-icon" 
+          [class.animate-spin]="isLoading()" 
+          xmlns="http://www.w3.org/2000/svg" 
+          viewBox="0 0 24 24" 
+          fill="none" 
+          stroke="currentColor" 
+          stroke-width="2"
+        >
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M16 21h5v-5"/>
+        </svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Client Identifier & SSE Registration Bar -->
+  <section class="client-id-bar">
+    <div class="client-id-info">
+      <div class="client-id-badge">
+        <svg class="badge-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Client Identifier:</span>
+        <code class="active-id-code">{{ clientId() }}</code>
+      </div>
+      @if (clientIdSavedNotice()) {
+        <span class="saved-notice animate-fade-in">✓ Save success</span>
+      }
+    </div>
+
+    <form class="client-id-form" (submit)="$event.preventDefault(); updateClientId()">
+      <div class="client-id-input-group">
+        <input 
+          type="text" 
+          class="client-id-input" 
+          placeholder="Enter Client Identifier..."
+          [ngModel]="clientIdInput()"
+          (ngModelChange)="clientIdInput.set($event)"
+          name="clientIdInput"
+        />
+        <button type="submit" class="client-id-save-btn">Save</button>
+        <button type="button" class="client-id-gen-btn" (click)="generateNewClientId()" title="Generate Random ID">
+          <svg class="btn-icon-sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+          </svg>
+          <span>Random</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- City Search & Presets -->
+  <section class="search-section">
+    <form class="search-form" (submit)="$event.preventDefault(); onSearchSubmit()">
+      <div class="search-input-wrapper">
+        <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input 
+          type="text" 
+          class="search-input" 
+          placeholder="Enter city name (e.g. Amsterdam, Rotterdam, Tokyo)..."
+          [ngModel]="searchInput()" 
+          (ngModelChange)="searchInput.set($event)"
+          name="cityInput"
+        />
+        <button type="submit" class="search-submit-btn">Search</button>
+      </div>
+    </form>
+
+    <!-- Quick Location Chips -->
+    <div class="preset-chips">
+      <span class="chips-label">Popular Locations:</span>
+      @for (city of presetCities; track city) {
+        <button 
+          class="chip-btn" 
+          [class.chip-active]="currentCity().toLowerCase() === city.toLowerCase()" 
+          (click)="selectCity(city)"
+        >
+          {{ city }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- Error Alert Banner -->
+  @if (error()) {
+    <div class="error-banner animate-fade-in">
+      <div class="error-content">
+        <svg class="error-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <div>
+          <strong>Connection Notice:</strong>
+          <p>{{ error() }}</p>
+        </div>
+      </div>
+      <button class="retry-btn" (click)="fetchCurrentWeather()">Retry</button>
+    </div>
+  }
+
+  <!-- Main Weather Dashboard Cards -->
+  <main class="dashboard-grid">
+    <!-- Temperature Hero Card -->
+    <article class="metric-card hero-temp-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-icon-pill icon-temp">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="card-title">Temperature</h2>
+            <p class="card-subtitle">Ambient thermal measurement</p>
+          </div>
+        </div>
+        <button class="unit-toggle-btn" (click)="toggleTempUnit()" title="Toggle Celsius / Fahrenheit">
+          °{{ tempUnit() }}
+        </button>
+      </div>
+
+      <div class="card-body">
+        @if (isLoading() && !weather()) {
+          <div class="skeleton-metric"></div>
+        } @else {
+          <div class="primary-reading">
+            <span class="reading-value">{{ displayTemperature() ?? '--' }}</span>
+            <span class="reading-unit">°{{ tempUnit() }}</span>
+          </div>
+        }
+
+        <div class="reading-footer">
+          <span class="category-badge" [style.color]="tempCategory().color">
+            <span class="badge-dot" [style.background-color]="tempCategory().color"></span>
+            {{ tempCategory().label }}
+          </span>
+          <span class="metric-detail">Location: <strong>{{ weather()?.location || currentCity() }}</strong></span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Wind Speed Card -->
+    <article class="metric-card hero-wind-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-icon-pill icon-wind">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+              <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+              <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="card-title">Wind Speed</h2>
+            <p class="card-subtitle">Atmospheric airflow velocity</p>
+          </div>
+        </div>
+        <button class="unit-toggle-btn" (click)="toggleWindUnit()" title="Toggle wind units">
+          {{ windUnit() }}
+        </button>
+      </div>
+
+      <div class="card-body">
+        @if (isLoading() && !weather()) {
+          <div class="skeleton-metric"></div>
+        } @else {
+          <div class="primary-reading">
+            <span class="reading-value">{{ displayWindSpeed() ?? '--' }}</span>
+            <span class="reading-unit">{{ windUnit() }}</span>
+          </div>
+        }
+
+        <div class="reading-footer">
+          @if (beaufortInfo(); as beaufort) {
+            <span class="category-badge" [style.color]="beaufort.color">
+              <span class="badge-dot" [style.background-color]="beaufort.color"></span>
+              {{ beaufort.label }} (Beaufort {{ beaufort.level }})
+            </span>
+          }
+          <span class="metric-detail">Status: <strong>Active Sensor</strong></span>
+        </div>
+      </div>
+    </article>
+
+    <!-- System & Observation Metadata Card -->
+    <article class="metric-card metadata-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-icon-pill icon-meta">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="card-title">Observation Details</h2>
+            <p class="card-subtitle">Timestamp & Data Source</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="metadata-grid">
+        <div class="meta-item">
+          <span class="meta-label">Client ID</span>
+          <span class="meta-value badge-hex">{{ clientId() }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Selected City</span>
+          <span class="meta-value">{{ currentCity() }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Last Reading</span>
+          <span class="meta-value">{{ formatTime(weather()?.timestamp) }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Architecture</span>
+          <span class="meta-value badge-hex">Hexagonal</span>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <!-- Recent Readings History Strip -->
+  @if (history().length > 1) {
+    <section class="history-section animate-fade-in">
+      <div class="history-header">
+        <h3 class="history-title">Recent Readings Stream</h3>
+        <span class="history-count">{{ history().length }} data points captured</span>
+      </div>
+
+      <div class="history-grid">
+        @for (item of history(); track item.timestamp) {
+          <div class="history-card">
+            <div class="history-time">{{ formatTime(item.timestamp) }}</div>
+            <div class="history-values">
+              <span class="history-temp">{{ item.temperature.toFixed(1) }}°C</span>
+              <span class="history-wind">{{ item.windSpeed.toFixed(1) }} km/h</span>
+            </div>
+            <div class="history-location">{{ item.location || 'Local' }}</div>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <p>Client Session: <code class="footer-code">{{ clientId() }}</code> • Powered by <strong>NestJS Hexagonal Architecture</strong> & <strong>Docker Bridge Network</strong></p>
+  </footer>
+</div>
